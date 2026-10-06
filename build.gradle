@@ -85,20 +85,33 @@ changelog {
 
 publishing {
     repositories {
-        maven gradleutils.publishingForgeMaven
+        maven {
+            name = 'KafMaven'
+            url = 'https://z.kaf.sh/releases'
+            credentials(HttpHeaderCredentials) {
+                name = 'Authorization'
+                value = "Bearer ${System.getenv('KAF_MAVEN_TOKEN') ?: ''}"
+            }
+            authentication {
+                header(HttpHeaderAuthentication)
+            }
+        }
     }
 
     publications.register('mavenJava', MavenPublication) {
         from components.shadow
 
         changelog.publish(it)
-        gradleutils.promote(it)
 
         pom { pom ->
             name = gradleutils.displayName
             description = project.description
 
-            gradleutils.pom.addRemoteDetails(pom)
+            url = 'https://github.com/iamkaf/amber-mavenizer'
+            scm {
+                url = 'https://github.com/iamkaf/amber-mavenizer'
+                connection = 'scm:git:https://github.com/iamkaf/amber-mavenizer.git'
+            }
 
             licenses {
                 license gradleutils.pom.licenses.LGPLv2_1

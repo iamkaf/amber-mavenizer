@@ -1,27 +1,53 @@
-name: Publish
+name: Publish to Kaf Maven
 
+# Publishing is manual, so pushing to this branch never publishes.
 on:
-  push:
-    branches: [ 'master' ]
-    paths-ignore:
-      - '.github/workflows/**'
-      - 'README.md'
+  workflow_dispatch: {}
 
 permissions:
   contents: read
+  # The publish step trades GitHub's OIDC token for a Kaf Maven publish token.
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
-  build:
-    uses: MinecraftForge/SharedActions/.github/workflows/gradle.yml@v0
-    with:
-      java: 21
-      gradle_tasks: 'check publish'
-      artifact_name: 'minecraft-mavenizer'
-    secrets:
-      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-      PROMOTE_ARTIFACT_WEBHOOK: ${{ secrets.PROMOTE_ARTIFACT_WEBHOOK }}
-      PROMOTE_ARTIFACT_USERNAME: ${{ secrets.PROMOTE_ARTIFACT_USERNAME }}
-      PROMOTE_ARTIFACT_PASSWORD: ${{ secrets.PROMOTE_ARTIFACT_PASSWORD }}
-      MAVEN_USER: ${{ secrets.MAVEN_USER }}
-      MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
-      GRADLE_CACHE_KEY: ${{ secrets.GRADLE_CACHE_KEY }}
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream release tags
+        # The changelog starts from upstream's release tags, which this fork does not carry.
+        run: git fetch --tags https://github.com/MinecraftForge/MinecraftMavenizer.git
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+
+      - name: Test
+        run: ./gradlew --no-daemon --stacktrace test
+
+      - name: Get a Kaf Maven publish token
+        shell: bash
+        # GitHub's OIDC token proves this run; the Maven Worker trades it for a one-hour publish token.
+        run: |
+          set -euo pipefail
+          oidc=$(curl -sS --fail-with-body -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=maven.kaf.sh" | jq -r .value)
+          token=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $oidc" https://maven.iamkaf.workers.dev/token | jq -r .token)
+          echo "::add-mask::$token"
+          echo "KAF_MAVEN_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Publish to Kaf Maven
+        run: ./gradlew --no-daemon --stacktrace publishAllPublicationsToKafMavenRepository
