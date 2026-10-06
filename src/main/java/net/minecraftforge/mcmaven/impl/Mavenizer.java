@@ -5,6 +5,9 @@
 package net.minecraftforge.mcmaven.impl;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -92,6 +95,15 @@ public final class Mavenizer {
             LOGGER.pop();
         }
         Mavenizer.assertNotCacheOnly();
+        // Some steps write their output in place, which would also change any hard link to it, so start from a new file.
+        // Fail rather than fall back to writing in place when the delete does not succeed.
+        if (output.isFile()) {
+            try {
+                Files.deleteIfExists(output.toPath());
+            } catch (IOException e) {
+                throw new UncheckedIOException("Failed to delete stale output: " + output.getAbsolutePath(), e);
+            }
+        }
         return false;
     }
 
