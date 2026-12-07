@@ -18,6 +18,7 @@ import joptsimple.OptionSpecBuilder;
 import net.minecraftforge.mcmaven.impl.Mavenizer;
 import net.minecraftforge.mcmaven.impl.MinecraftMaven;
 import net.minecraftforge.mcmaven.impl.cache.Cache;
+import net.minecraftforge.mcmaven.impl.cache.RemoteCache;
 import net.minecraftforge.mcmaven.impl.mappings.Mappings;
 import net.minecraftforge.mcmaven.impl.util.Artifact;
 import net.minecraftforge.mcmaven.impl.util.Constants;
@@ -211,7 +212,7 @@ class MavenTask {
         var mcmaven = new MinecraftMaven(
             output,
             options.has(dependenciesOnlyO),
-            new Cache(cache, localCache, jdkCache, foreignRepositories),
+            new Cache(cache, localCache, jdkCache, foreignRepositories, RemoteCache.fromEnvironment()),
             mappings,
             foreignRepositories,
             options.has(globalAuxiliaryVariantsO),

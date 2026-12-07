@@ -266,7 +266,7 @@ public final class ForgeRepo extends Repo {
             : new RenameTask(build, userdev.getName(), srgSources, mappings, true, srgTask, mcVersion);
         var recompile = new RecompileTask(build, name, jdks, patcher.getJavaTarget(), patcher::getClasspath, sourcesTask, mappings);
         var binary = BinaryPatchTask.create(build, this.cache, patcher, mappings, recompile);
-        var classesTask = new InjectTask(build, this.cache, name, patcher, binary != null ? binary : recompile, mappings);
+        var classesTask = this.cache.remote(new InjectTask(build, this.cache, name, patcher, binary != null ? binary : recompile, mappings), "forge-classes", name.toString(), mappings.toString());
 
         var extraCoords = Artifact.from(Constants.MC_GROUP, Constants.MC_CLIENT + "-extra", patcher.getMCP().getName().getVersion());
 
@@ -277,7 +277,7 @@ public final class ForgeRepo extends Repo {
         var mappingFolder = mappingCoords == null ? build : mappings.getFolder(build);
 
         // Binary patches build the classes without decompiling, so only an IDE needs these sources.
-        var sources = Mavenizer.skipSources() && binary != null ? null : pending("Sources", sourcesTask, name.withClassifier("sources"), true, sourceVariant(baseMappings));
+        var sources = Mavenizer.skipSources() && binary != null ? null : pending("Sources", this.cache.remote(sourcesTask, "forge-sources", name.toString(), mappings.toString()), name.withClassifier("sources"), true, sourceVariant(baseMappings));
         var classes = pending("Classes", classesTask, name, false, () -> classVariants(baseMappings, patcher, extraCoords, mappingCoords));
         var metadata = pending("Metadata", metadata(build, patcher, patcher.config.runs), name.withClassifier("metadata").withExtension("zip"), false, metadataVariant());
 
