@@ -5,9 +5,11 @@
 package net.minecraftforge.mcmaven.impl.repo.forge;
 
 import net.minecraftforge.mcmaven.impl.cache.Cache;
+import net.minecraftforge.mcmaven.impl.cache.JDKCache;
 import net.minecraftforge.mcmaven.impl.cache.MavenCache;
 import net.minecraftforge.mcmaven.impl.data.GradleModule;
 import net.minecraftforge.mcmaven.impl.mappings.Mappings;
+import net.minecraftforge.mcmaven.impl.mappings.ResolvedMappings;
 import net.minecraftforge.mcmaven.impl.repo.Repo;
 import net.minecraftforge.mcmaven.impl.repo.mcpconfig.MCPConfigRepo;
 import net.minecraftforge.mcmaven.impl.repo.mcpconfig.MCPSide;
@@ -247,6 +249,17 @@ public final class ForgeRepo extends Repo {
     ///   - pom:
     ///     - Standard maven pom file that contains all dependency information.
     // Made this an MD comment to make it easier to read in IDE - Jonathan
+    /**
+     * Describes the classes jar for the remote cache. Recompiled classes come from this machine's javac, so their
+     * key names that JDK. Binary patches compile nothing, so every machine shares them. The JDK is only resolved
+     * when the remote cache is on.
+     */
+    private String[] classesKey(Artifact name, ResolvedMappings mappings, boolean recompiles, Patcher patcher, JDKCache jdks) {
+        if (!recompiles || this.cache.remote() == null)
+            return new String[] { "forge-classes", name.toString(), mappings.toString() };
+        return new String[] { "forge-classes", name.toString(), mappings.toString(), "jdk " + jdks.describe(Math.max(8, patcher.getJavaTarget())) };
+    }
+
     private List<PendingArtifact> processV3(String version, Mappings baseMappings, Map<String, Supplier<String>> outputJson) {
         var name = Artifact.from(Constants.FORGE_GROUP, Constants.FORGE_NAME, version);
         var userdev = getUserdev(version);
@@ -266,7 +279,7 @@ public final class ForgeRepo extends Repo {
             : new RenameTask(build, userdev.getName(), srgSources, mappings, true, srgTask, mcVersion);
         var recompile = new RecompileTask(build, name, jdks, patcher.getJavaTarget(), patcher::getClasspath, sourcesTask, mappings);
         var binary = BinaryPatchTask.create(build, this.cache, patcher, mappings, recompile);
-        var classesTask = this.cache.remote(new InjectTask(build, this.cache, name, patcher, binary != null ? binary : recompile, mappings), "forge-classes", name.toString(), mappings.toString());
+        var classesTask = this.cache.remote(new InjectTask(build, this.cache, name, patcher, binary != null ? binary : recompile, mappings), classesKey(name, mappings, binary == null, patcher, jdks));
 
         var extraCoords = Artifact.from(Constants.MC_GROUP, Constants.MC_CLIENT + "-extra", patcher.getMCP().getName().getVersion());
 

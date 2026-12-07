@@ -5,6 +5,8 @@
 package net.minecraftforge.mcmaven.impl.cache;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,6 +49,31 @@ public final class JDKCache {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to find JDK for version " + version, e);
         }
+    }
+
+    /**
+     * Names the JDK {@link #get} picks for {@code version}. The major version is fixed by the Minecraft version,
+     * but the install comes from this machine, so its vendor can differ between machines.
+     */
+    public String describe(int version) {
+        return describe(version, tryGet(version));
+    }
+
+    /**
+     * @return The major version and the vendor from the {@code release} file of the JDK at {@code home}. Patch
+     * releases share a name: within one feature release, javac does not change what the compiled code means.
+     */
+    public static String describe(int version, File home) {
+        var vendor = "unknown vendor";
+        try {
+            for (var line : Files.readAllLines(new File(home, "release").toPath())) {
+                if (line.startsWith("IMPLEMENTOR="))
+                    vendor = line.substring("IMPLEMENTOR=".length()).replace("\"", "");
+            }
+        } catch (IOException e) {
+            LOGGER.debug("JDKCache: No release file in " + home + ": " + e);
+        }
+        return version + " " + vendor;
     }
 
     // TODO: [MCMavenizer][JDKCache] Make this thread safe. If this method is accessed concurrently, the same JDK could be downloaded more than once.
