@@ -84,6 +84,10 @@ class MavenTask {
             .availableUnless(cacheOnlyO);
         cacheOnlyO.availableUnless(ignoreCacheO);
 
+        // Skip decompiling when nothing needs the sources
+        var skipSourcesO = parser.accepts("skip-sources",
+            "Skips the sources jar wherever the classes can be built without decompiling. On by default when the CI environment variable is true");
+
         // Add extra memory to the java decompile and recompile tasks
         var decompileMemoryO = parser.accepts("decompile-memory",
             "Overrides the -Xmx argument passed into the decompile sub-processes")
@@ -170,6 +174,8 @@ class MavenTask {
             Mavenizer.setIgnoreCache();
         if (options.has(decompileMemoryO))
             Mavenizer.setDecompileMemory(options.valueOf(decompileMemoryO));
+        if (options.has(skipSourcesO))
+            Mavenizer.setSkipSources();
 
         var output = options.valueOf(outputO);
         var cache = options.valueOf(cacheO);

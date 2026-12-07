@@ -75,6 +75,8 @@ public class Patcher implements Supplier<Task>, ForgeVersionCommon {
     private final @Nullable MCPSide mcpSide;
 
     private final Map<String, Task> extracts = new HashMap<>();
+    private final @Nullable File accessTransformer;
+    private final @Nullable File sideStripper;
     private final Task downloadSources;
     private final Task predecomp;
     private final Task last;
@@ -132,6 +134,8 @@ public class Patcher implements Supplier<Task>, ForgeVersionCommon {
         // Check if we need to do anything pre-decompile
         var ats = extractATs();
         var sass = extractSASs();
+        this.accessTransformer = ats;
+        this.sideStripper = sass;
         if (ats != null || sass != null) {
             var mcpver = this.getMCP().getName().getVersion();
 
@@ -405,6 +409,19 @@ public class Patcher implements Supplier<Task>, ForgeVersionCommon {
 
         cache.save();
         return output;
+    }
+
+    /** @return The data file this patcher's {@code config.json} names, extracted from userdev */
+    Task extractData(String key, String value) {
+        return extractSingle(key, value);
+    }
+
+    @Nullable File getAccessTransformer() {
+        return this.accessTransformer;
+    }
+
+    @Nullable File getSideStripper() {
+        return this.sideStripper;
     }
 
     private Task extractSingle(String key, String value) {

@@ -51,6 +51,18 @@ public final class Mavenizer {
         return ignoreCache;
     }
 
+    // Nothing reads sources in CI, and producing them means decompiling the game.
+    private static boolean skipSources = "true".equalsIgnoreCase(System.getenv("CI"));
+
+    /** Skips the sources jar wherever the classes can be built without it. */
+    public static void setSkipSources() {
+        skipSources = true;
+    }
+
+    public static boolean skipSources() {
+        return skipSources;
+    }
+
     public static void assertOnline() {
         if (offline)
             throw new IllegalArgumentException("Offline mode is enabled! Please run without --offline");

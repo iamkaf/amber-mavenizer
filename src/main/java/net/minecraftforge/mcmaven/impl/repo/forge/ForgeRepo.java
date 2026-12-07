@@ -265,7 +265,8 @@ public final class ForgeRepo extends Repo {
             ? srgSources
             : new RenameTask(build, userdev.getName(), srgSources, mappings, true, srgTask, mcVersion);
         var recompile = new RecompileTask(build, name, jdks, patcher.getJavaTarget(), patcher::getClasspath, sourcesTask, mappings);
-        var classesTask = new InjectTask(build, this.cache, name, patcher, recompile, mappings);
+        var binary = BinaryPatchTask.create(build, this.cache, patcher, mappings, recompile);
+        var classesTask = new InjectTask(build, this.cache, name, patcher, binary != null ? binary : recompile, mappings);
 
         var extraCoords = Artifact.from(Constants.MC_GROUP, Constants.MC_CLIENT + "-extra", patcher.getMCP().getName().getVersion());
 
@@ -275,7 +276,8 @@ public final class ForgeRepo extends Repo {
         var mappingArtifacts = mappingArtifacts(build, mappings, mcVersion, outputJson);
         var mappingFolder = mappingCoords == null ? build : mappings.getFolder(build);
 
-        var sources = pending("Sources", sourcesTask, name.withClassifier("sources"), true, sourceVariant(baseMappings));
+        // Binary patches build the classes without decompiling, so only an IDE needs these sources.
+        var sources = Mavenizer.skipSources() && binary != null ? null : pending("Sources", sourcesTask, name.withClassifier("sources"), true, sourceVariant(baseMappings));
         var classes = pending("Classes", classesTask, name, false, () -> classVariants(baseMappings, patcher, extraCoords, mappingCoords));
         var metadata = pending("Metadata", metadata(build, patcher, patcher.config.runs), name.withClassifier("metadata").withExtension("zip"), false, metadataVariant());
 
@@ -293,7 +295,9 @@ public final class ForgeRepo extends Repo {
         var ret = new ArrayList<PendingArtifact>();
         ret.addAll(mappingArtifacts);
         ret.addAll(extraOutput);
-        ret.addAll(List.of(sources, classes, pom, metadata));
+        if (sources != null)
+            ret.add(sources);
+        ret.addAll(List.of(classes, pom, metadata));
         ret.addAll(classifiers.values());
         return ret;
     }
