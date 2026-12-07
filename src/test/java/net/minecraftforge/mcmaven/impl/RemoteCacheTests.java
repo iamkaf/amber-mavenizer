@@ -39,8 +39,18 @@ public class RemoteCacheTests {
     private int putStatus = 201;
     private int getStatus = 0;
 
+    // Another host, which must never see a request from the store client.
+    private HttpServer other;
+
     @BeforeEach
     void start() throws IOException {
+        this.other = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        this.other.createContext("/", exchange -> {
+            this.record("OTHER " + exchange.getRequestHeaders().getFirst("Authorization"));
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        this.other.start();
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         this.server.createContext("/cache/", exchange -> {
             var key = exchange.getRequestURI().getPath().substring("/cache/".length());
@@ -58,6 +68,9 @@ public class RemoteCacheTests {
                     exchange.sendResponseHeaders(200, grant.length);
                     exchange.getResponseBody().write(grant);
                 }
+            } else if (this.getStatus == 302) {
+                exchange.getResponseHeaders().add("Location", "http://127.0.0.1:" + this.other.getAddress().getPort() + "/elsewhere");
+                exchange.sendResponseHeaders(302, -1);
             } else if (this.getStatus != 0) {
                 exchange.sendResponseHeaders(this.getStatus, -1);
             } else {
@@ -92,6 +105,7 @@ public class RemoteCacheTests {
 
     @AfterEach
     void stop() {
+        this.other.stop(0);
         this.server.stop(0);
     }
 
@@ -196,5 +210,18 @@ public class RemoteCacheTests {
         Assertions.assertEquals("one", Files.readString(first.toPath()));
         Assertions.assertEquals("two", Files.readString(second.toPath()));
         Assertions.assertEquals(1, this.requests.size(), "Only the first output asks the store");
+    }
+
+    @Test
+    public void aRedirectFromTheStoreIsNotFollowed() throws IOException {
+        this.getStatus = 302;
+        var remote = cache("tool");
+        var runs = new AtomicInteger();
+
+        var built = remote.wrap(build("built", runs), remote.key("one"), new File(this.dir, "one.jar")).execute();
+
+        Assertions.assertEquals(1, runs.get());
+        Assertions.assertEquals("built", Files.readString(built.toPath()));
+        Assertions.assertEquals(List.of("GET " + remote.key("one") + " Bearer secret"), this.requests);
     }
 }

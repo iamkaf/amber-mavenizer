@@ -41,9 +41,10 @@ import static net.minecraftforge.mcmaven.impl.Mavenizer.LOGGER;
 public final class RemoteCache {
     private final BuildCacheHost host;
     private final String tool;
+    // Redirects are not followed, so the token cannot be forwarded to another host. A redirect is a store error.
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
-        .followRedirects(HttpClient.Redirect.NORMAL)
+        .followRedirects(HttpClient.Redirect.NEVER)
         .build();
     private boolean disabled;
     private boolean readOnly;
