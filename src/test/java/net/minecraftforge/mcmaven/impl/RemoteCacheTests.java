@@ -5,6 +5,7 @@
 package net.minecraftforge.mcmaven.impl;
 
 import com.sun.net.httpserver.HttpServer;
+import net.minecraftforge.mcmaven.impl.cache.BuildCacheHost;
 import net.minecraftforge.mcmaven.impl.cache.RemoteCache;
 import net.minecraftforge.mcmaven.impl.util.Task;
 import net.minecraftforge.util.hash.HashFunction;
@@ -95,7 +96,7 @@ public class RemoteCacheTests {
     }
 
     private RemoteCache cache(String tool) {
-        return new RemoteCache(URI.create("http://127.0.0.1:" + this.server.getAddress().getPort()), "secret", tool);
+        return new RemoteCache(new BuildCacheHost(URI.create("http://127.0.0.1:" + this.server.getAddress().getPort()), "secret"), tool);
     }
 
     private Task build(String content, AtomicInteger runs) {

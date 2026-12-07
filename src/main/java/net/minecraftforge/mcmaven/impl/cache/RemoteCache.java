@@ -39,12 +39,7 @@ import static net.minecraftforge.mcmaven.impl.Mavenizer.LOGGER;
  * while talking to the store prints one warning, turns the store off for the rest of the run, and builds locally.
  */
 public final class RemoteCache {
-    public static final String TOKEN_VARIABLE = "MINECRAFT_BUILD_CACHE_TOKEN";
-    public static final String URL_VARIABLE = "MINECRAFT_BUILD_CACHE_URL";
-    private static final String DEFAULT_URL = "https://minecraft-build-cache.iamkaf.workers.dev";
-
-    private final URI base;
-    private final String token;
+    private final BuildCacheHost host;
     private final String tool;
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
@@ -54,24 +49,19 @@ public final class RemoteCache {
     private boolean readOnly;
 
     /**
-     * @param base  The store's base URL
-     * @param token The bearer token for the store
-     * @param tool  What identifies the code that builds the outputs, such as the hash of this tool's jar
+     * @param host The build cache host and its token
+     * @param tool What identifies the code that builds the outputs, such as the hash of this tool's jar
      */
-    public RemoteCache(URI base, String token, String tool) {
-        this.base = base;
-        this.token = token;
+    public RemoteCache(BuildCacheHost host, String tool) {
+        this.host = host;
         this.tool = tool;
     }
 
     /** @return The store this run's environment names, or {@code null} when it holds no token */
     public static @Nullable RemoteCache fromEnvironment() {
-        var token = System.getenv(TOKEN_VARIABLE);
-        if (token == null || token.isBlank())
+        var host = BuildCacheHost.fromEnvironment();
+        if (host == null)
             return null;
-
-        var url = System.getenv(URL_VARIABLE);
-        var base = URI.create(url == null || url.isBlank() ? DEFAULT_URL : url);
 
         // Only a released jar identifies its code. Classes from an IDE or a test could change under the same key.
         File jar;
@@ -87,7 +77,7 @@ public final class RemoteCache {
         }
 
         try {
-            return new RemoteCache(base, token, HashFunction.sha256().hash(jar));
+            return new RemoteCache(host, HashFunction.sha256().hash(jar));
         } catch (IOException e) {
             LOGGER.warn("Remote cache disabled: could not hash " + jar + ": " + e);
             return null;
@@ -208,9 +198,9 @@ public final class RemoteCache {
     }
 
     private HttpRequest.Builder request(String key) {
-        return HttpRequest.newBuilder(this.base.resolve("/cache/" + key))
+        return HttpRequest.newBuilder(this.host.base().resolve("/cache/" + key))
             .timeout(Duration.ofMinutes(2))
-            .header("Authorization", "Bearer " + this.token);
+            .header("Authorization", "Bearer " + this.host.token());
     }
 
     private void disable(String action, Exception e) {

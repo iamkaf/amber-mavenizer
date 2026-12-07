@@ -7,11 +7,11 @@ package net.minecraftforge.mcmaven.impl.cache;
 import net.minecraftforge.mcmaven.impl.Mavenizer;
 import net.minecraftforge.mcmaven.impl.util.Artifact;
 import net.minecraftforge.mcmaven.impl.util.ComparableVersion;
-import net.minecraftforge.util.download.DownloadUtils;
 import net.minecraftforge.util.hash.HashFunction;
 import net.minecraftforge.mcmaven.impl.util.Util;
 import net.minecraftforge.util.hash.HashUtils;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
@@ -33,6 +33,9 @@ import static net.minecraftforge.mcmaven.impl.Mavenizer.LOGGER;
 // TODO: [MCMavenizer][MavenCache] Handle download failures properly
 /** Represents the maven cache for this tool. */
 public sealed class MavenCache permits MinecraftMavenCache {
+    // Repositories routed through the build cache's Maven mirror need its token.
+    private static final @Nullable BuildCacheHost BUILD_CACHE = BuildCacheHost.fromEnvironment();
+
     private static final HashFunction[] DEFAULT_HASHES = {
         // can't use SHA256/512 as gradle doesn't always update those files. Depending on version used to publish
         //HashFunction.SHA256,
@@ -240,7 +243,7 @@ public sealed class MavenCache permits MinecraftMavenCache {
                     if (Mavenizer.isOffline()) continue;
 
                     LOGGER.debug("Downloading " + repo + path + '.' + func.extension());
-                    var rhash = DownloadUtils.tryDownloadString(repo + path + '.' + func.extension());
+                    var rhash = BuildCacheHost.tryDownloadString(BUILD_CACHE, repo + path + '.' + func.extension());
                     if (rhash == null)
                         continue;
 
@@ -285,7 +288,7 @@ public sealed class MavenCache permits MinecraftMavenCache {
     protected void downloadFile(File target, String path) throws IOException {
         // TODO Currently there is no handling if the download fails. For now, I'm throwing the exception.
         LOGGER.debug("Downloading " + this.repo + path);
-        DownloadUtils.downloadFile(target, this.repo + path);
+        BuildCacheHost.downloadFile(BUILD_CACHE, target, this.repo + path);
     }
 
     /**
