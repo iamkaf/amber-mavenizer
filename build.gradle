@@ -18,7 +18,7 @@ gradleutils.displayName = 'Amber Mavenizer'
 description = 'A pure-blooded Java tool to generate a maven repository for Minecraft artifacts.'
 group = 'com.iamkaf.amber.toolchain'
 // Amber Mavenizer versions are the Minecraft Mavenizer release they are based on plus an Amber build number
-version = '0.5.23+amber.2'
+version = '0.5.23+amber.3'
 
 println "Version: $version"
 
