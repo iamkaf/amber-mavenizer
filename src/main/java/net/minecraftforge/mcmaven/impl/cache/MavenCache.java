@@ -33,8 +33,7 @@ import static net.minecraftforge.mcmaven.impl.Mavenizer.LOGGER;
 // TODO: [MCMavenizer][MavenCache] Handle download failures properly
 /** Represents the maven cache for this tool. */
 public sealed class MavenCache permits MinecraftMavenCache {
-    // Repositories routed through the build cache's Maven mirror need its token.
-    private static final @Nullable BuildCacheHost BUILD_CACHE = BuildCacheHost.fromEnvironment();
+    private static final @Nullable BuildCacheHost BUILD_CACHE = BuildCacheHost.ENVIRONMENT;
 
     private static final HashFunction[] DEFAULT_HASHES = {
         // can't use SHA256/512 as gradle doesn't always update those files. Depending on version used to publish

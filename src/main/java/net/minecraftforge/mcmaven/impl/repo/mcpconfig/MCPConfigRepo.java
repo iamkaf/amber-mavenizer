@@ -21,7 +21,7 @@ import net.minecraftforge.mcmaven.impl.util.POMBuilder;
 import net.minecraftforge.mcmaven.impl.util.Task;
 import net.minecraftforge.mcmaven.impl.util.Util;
 import net.minecraftforge.util.data.json.JsonData;
-import net.minecraftforge.util.download.DownloadUtils;
+import net.minecraftforge.mcmaven.impl.cache.BuildCacheHost;
 import net.minecraftforge.util.file.FileUtils;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -135,7 +135,7 @@ public final class MCPConfigRepo extends Repo {
                 if (Mavenizer.isCacheOnly())
                     Mavenizer.assertNotCacheOnly();
                 Mavenizer.assertOnline();
-                DownloadUtils.downloadFile(target, Constants.LAUNCHER_MANIFEST);
+                BuildCacheHost.downloadFile(BuildCacheHost.ENVIRONMENT, target, Constants.LAUNCHER_MANIFEST);
             } catch (IOException e) {
                 Util.sneak(e);
             }

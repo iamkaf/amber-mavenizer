@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.mcmaven.impl.Mavenizer;
 import net.minecraftforge.mcmaven.impl.cache.Cache;
 import net.minecraftforge.util.data.json.JsonData;
-import net.minecraftforge.util.download.DownloadUtils;
+import net.minecraftforge.mcmaven.impl.cache.BuildCacheHost;
 import net.minecraftforge.util.file.FileUtils;
 import net.minecraftforge.mcmaven.impl.util.Artifact;
 import net.minecraftforge.mcmaven.impl.util.Constants;
@@ -121,7 +121,7 @@ public class MinecraftTasks {
             throw new IllegalStateException("Failed to find url for " + this.version + " version.json");
 
         try {
-            DownloadUtils.downloadFile(target, manifest.url.toExternalForm());
+            BuildCacheHost.downloadFile(BuildCacheHost.ENVIRONMENT, target, manifest.url.toExternalForm());
         } catch (IOException e) {
             throw new IllegalStateException("Failed to download " + manifest.url, e);
         }
@@ -161,7 +161,7 @@ public class MinecraftTasks {
             throw new IllegalStateException("Missing '" + key  +"' from " + manifestF.getAbsolutePath());
 
         try {
-            DownloadUtils.downloadFile(target, dl.url.toExternalForm());
+            BuildCacheHost.downloadFile(BuildCacheHost.ENVIRONMENT, target, dl.url.toExternalForm());
         } catch (IOException e) {
             throw new IllegalStateException("Failed to download " + dl.url, e);
         }

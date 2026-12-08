@@ -45,6 +45,15 @@ public class BuildCacheHostTests {
 
     private HttpServer server(String name) throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        // The mirror of a Mojang file, which fails once before it answers.
+        server.createContext("/maven/piston-meta.mojang.com/v1/packages/abc/26.1.json", exchange -> {
+            synchronized (this.seen) {
+                this.seen.add(name + " mirror " + exchange.getRequestHeaders().getFirst("Authorization"));
+                exchange.sendResponseHeaders(this.seen.size() == 1 ? 503 : 200, 2);
+            }
+            exchange.getResponseBody().write("{}".getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
         server.createContext("/file", exchange -> {
             synchronized (this.seen) {
                 this.seen.add(name + ' ' + exchange.getRequestHeaders().getFirst("Authorization"));
@@ -98,5 +107,19 @@ public class BuildCacheHostTests {
     @Test
     public void aMissingFileIsNotFound() {
         Assertions.assertThrows(FileNotFoundException.class, () -> BuildCacheHost.downloadFile(host(), new File(this.dir, "x.jar"), url(this.cache, "/missing")));
+    }
+
+    @Test
+    public void mojangDownloadsGoThroughTheMirrorWithTheToken() throws IOException {
+        var host = host();
+        Assertions.assertEquals(url(this.cache, "/maven/libraries.minecraft.net/com/mojang/brigadier/1.0.18/brigadier-1.0.18.jar"),
+            host.mirror("https://libraries.minecraft.net/com/mojang/brigadier/1.0.18/brigadier-1.0.18.jar"));
+        Assertions.assertEquals("https://maven.minecraftforge.net/x.jar", host.mirror("https://maven.minecraftforge.net/x.jar"));
+
+        var json = new File(this.dir, "26.1.json");
+        BuildCacheHost.downloadFile(host, json, "https://piston-meta.mojang.com/v1/packages/abc/26.1.json");
+
+        Assertions.assertEquals("{}", Files.readString(json.toPath()));
+        Assertions.assertEquals(List.of("cache mirror Bearer secret", "cache mirror Bearer secret"), this.seen, "A 503 is retried");
     }
 }
